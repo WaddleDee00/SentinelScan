@@ -1,32 +1,35 @@
-title: Brute Force SSH with Privilege Escalation and Backdoor Account Creation
-id: 5d8a7b9c-1e2f-4a5b-9c8d-7e6f5a4b3c2d
-status: experimental
-description: Detects coordinated SSH brute-force attempts across multiple users from multiple IPs, followed by privilege escalation (sudo to root accessing /etc/shadow) and creation of a new user with UID/GID 0 (backdoor account).
-author: Detection Engineer
-date: 2024-07-25
-logsource:
-  product: linux
-  service: auth
-detection:
-  selection_ssh_brute:
-    - EventID: 551 # sshd: Failed password
-    - EventID: 552 # sshd: Invalid user
-  selection_sudo_shadow:
-    - EventID: 1129 # sudo: accessing /etc/shadow
-      COMMAND: '*cat /etc/shadow*'
-      USER: root
-  selection_useradd_uid0:
-    - EventID: 1130 # useradd
-      UID: '0'
-      GID: '0'
-  timeframe: 15m
-  condition: (selection_ssh_brute | count() >= 5) and selection_sudo_shadow and selection_useradd_uid0
-fields:
-  - user
-  - src_ip
-  - command
-  - uid
-  - gid
-falsepositives:
-  - Legitimate password reset or migration activity (rarely involves UID 0 account creation)
-level: critical
+title: Suspicious SSH Brute Force with Privilege Escalation and Backdoor Account Creation  
+id: 12345678-1234-1234-1234-123456789abc  
+status: experimental  
+description: Detects rapid SSH authentication failures across multiple usernames from multiple source IPs, followed by privilege escalation (sudo to root accessing /etc/shadow) and/or creation of a new user with UID/GID 0 (root-level backdoor).  
+author: Detection Engineer  
+date: 2024/07/25  
+logsource:  
+  product: linux  
+  service: auth  
+detection:  
+  selection:  
+    - log_source: 'sshd'  
+      event_type: 'failed_password'  
+      count: 5  
+      timeframe: 10m  
+    - log_source: 'sshd'  
+      event_type: 'invalid_user'  
+      count: 3  
+      timeframe: 10m  
+    - log_source: 'sudo'  
+      command: '/bin/cat /etc/shadow'  
+      user: 'root'  
+    - log_source: 'useradd'  
+      uid: 0  
+      gid: 0  
+  condition: (selection1 and selection2) or (selection3 and selection4) or (selection1 and selection3) or (selection2 and selection4)  
+fields:  
+  - user.name  
+  - source.ip  
+  - command  
+  - uid  
+  - gid  
+falsepositives:  
+  - Legitimate password reset or migration scripts (rare; verify context)  
+level: high
